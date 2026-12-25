@@ -1,14 +1,35 @@
 # NemoRoute
 
-**Nemotron research memo agent.** A junior consultant asks a business-strategy question; the agent plans web searches (Tavily), extracts numbered facts from the sources, and writes a cited memo (bottom line, key findings, analysis, risks, next steps). A small, fast NVIDIA Nemotron router reads the question first and sends the memo-writing step to the cheapest Nemotron model that can do it well. All models are served at runtime by the **Nebius Token Factory** inference API.
+**Can a small AI model decide when a question needs an expensive one?** NemoRoute is a research memo agent built for the Nebius x NVIDIA Global AI Hackathon (October 2026). A user asks a business question, the agent searches the web, and it writes a short memo that cites its sources. Before the memo is written, a small, cheap model reads the question and picks which of three models (small, medium or large) should write it. The goal was to cut AI spend without losing quality, and to measure honestly whether that worked.
 
-Built for the Nebius x NVIDIA Global AI Hackathon (Best Apps and Agents track).
+## The short version
 
-**Live demo:** https://nemoroute-demo.streamlit.app — 10 questions per browser session.
+| Test (sample size) | What happened |
+|---|---|
+| Short consulting answers (n = 94: the held-out test set of 121, minus 27 questions no model answered well enough) | Routing matched the quality of always using the largest model (79.8% vs 77.7% pass rate, overlapping confidence intervals) at **58% of the cost**. On all 121 questions: 62.0% vs 60.3%, at 66% of the cost. |
+| Full research memos (n = 40 questions per strategy; 39 for the small model alone) | Routing cut memo cost by **72%**, but quality dropped: 32.5% of routed memos passed vs 62.5% for the largest model. Most of the gap came from using the small model to pull facts out of sources, not from the router's choices. |
+| Public multiple-choice benchmark (n = 300 MMLU-Pro business and economics questions) | The router sent 289 of 300 questions to the small model and lost 20.7 points of accuracy. It saved money and got more answers wrong. |
 
-> **Pipeline:** `src/nemoroute/agent/memo.py` runs route → plan → search → extract → synthesize. Planning and fact extraction run on Nano; the router picks the tier for the synthesis step. The router is also evaluated on its own below.
+**How far to trust the memo scores:** an AI judge graded the memos. A person also graded 30 of them blind (10 per strategy). They agreed on 70%, a Cohen's kappa of 0.335, which is weak agreement. The judge was more lenient: it passed 9 memos the person failed, and failed none the person passed. So the memo pass rates above probably overstate quality, and the gap between strategies is less certain than the confidence intervals suggest. The short-answer results use a separate grading rule, checked against a person's labels on a 60-question calibration set (83% agreement, kappa 0.661). The person's label files are not in this repo, so the two kappa figures cannot be recomputed from it.
 
-| Tier | Model (Token Factory ID) | Handles |
+**What this means for a team paying for AI by the token:** routing is worth it for short, single-step answers. For multi-step work like research memos, the step that gathers facts needs a stronger model, and a router alone does not fix that. Running fact extraction on a larger model is the next experiment.
+
+All numbers above come from the committed result files in [`results/`](results/): `results.md` (short answers), `memo_results.md` (memos) and `public_bench/results_zero_shot_nano.md` (MMLU-Pro). The questions, answers and scores behind the short-answer and memo results are in [`data/`](data/README.md), with commands to recompute both without calling a model. Details, confidence intervals and limitations are in the [Results](#results) section below.
+
+**Demo: offline.** The model provider (Nebius) retired the three Nemotron 3 models this project uses on December 21, 2026 ([notice](https://docs.tokenfactory.nebius.com/model-deprecations-december-2026)), so the [old demo app](https://nemoroute-demo.streamlit.app) can no longer write memos. Its Evidence page, which shows the benchmark results, still loads.
+
+## Who did what
+
+This was a two-person project. We split the work in a written roadmap: Person A owned data and evaluation, Person B owned the agent and the app.
+
+- **Alexander Kenny (data and evaluation):** built the first version of the pipeline (question generation, answering, blind judging, labeling, the train/test split and evaluation) and the router; calibrated and locked the grading thresholds; ran the MMLU-Pro benchmark; built the frozen memo benchmark and its blind judging; scored agreement between the AI judge and the human labels; wrote up the results; and made the final demo fixes and repo cleanup.
+- **Bailey Clark (agent and app):** built the Tavily web search client, the memo agent pipeline (plan, search, extract, write) and the Streamlit memo app, deployed it to Streamlit Community Cloud, and added the Evidence page.
+
+## How it works
+
+`src/nemoroute/agent/memo.py` runs route, plan, search, extract, write. Planning and fact extraction run on the small model; the router picks the model for the writing step. The router is also evaluated on its own below.
+
+| Tier | Model (Token Factory ID, retired December 21, 2026) | Handles |
 |---|---|---|
 | Router + Tier 1 | `nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B` | definitions, factual lookups |
 | Tier 2 | `nvidia/nemotron-3-super-120b-a12b` | frameworks, structured analysis |
@@ -46,7 +67,7 @@ Human agreement with the judge on 30 blind memos (10 per strategy): **70% (Cohen
 The test split is frozen (seed 42, 20.2% of 600 labeled queries; 27 of 121 unresolved). Routing metrics use the 94 resolved queries. The router picks a tier with Nano; every strategy reuses the same cached answers and Ultra judge scores.
 
 - Routing accuracy: **59.6%** (95% CI 50.0–70.2%); under-routing **9.6%**, over-routing **30.9%**.
-- Unresolved rate: **22.3%** (27/121) — no tier passed the locked rubric.
+- Unresolved rate: **22.3%** (27/121): no tier passed the locked rubric.
 
 | Strategy | Cost/query | % of all-Ultra | Pass rate | Mean score |
 |---|---|---|---|---|
@@ -218,7 +239,7 @@ Tests use a fake client and make no API calls.
 
 ## Deploying
 
-The app is live at **[https://nemoroute-demo.streamlit.app](https://nemoroute-demo.streamlit.app)**.
+The app was deployed at [nemoroute-demo.streamlit.app](https://nemoroute-demo.streamlit.app). It is offline for memo generation since the provider retired the Nemotron 3 models on December 21, 2026; the Evidence page still loads.
 
 - Entry point: `app/streamlit_app.py`
 - Python ≥ 3.11
