@@ -25,10 +25,6 @@ This was a two-person project. We split the work in a written roadmap: Person A 
 - **Alexander Kenny (data and evaluation):** built the first version of the pipeline (question generation, answering, blind judging, labeling, the train/test split and evaluation) and the router; calibrated and locked the grading thresholds; ran the MMLU-Pro benchmark; built the frozen memo benchmark and its blind judging; scored agreement between the AI judge and the human labels; wrote up the results; and made the final demo fixes and repo cleanup.
 - **Bailey Clark (agent and app):** built the Tavily web search client, the memo agent pipeline (plan, search, extract, write) and the Streamlit memo app, deployed it to Streamlit Community Cloud, and added the Evidence page.
 
-## How AI was used
-
-AI coding agents wrote most of the code from specs. Bailey and I set the direction, made the decisions, and reviewed the work. Separately, AI models are part of the method itself: Nemotron Ultra generated most of the test questions and graded the answers and memos, as described below, and human labels on samples were used to check that grader.
-
 ## How it works
 
 `src/nemoroute/agent/memo.py` runs route, plan, search, extract, write. Planning and fact extraction run on the small model; the router picks the model for the writing step. The router is also evaluated on its own below.
